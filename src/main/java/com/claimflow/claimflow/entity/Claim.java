@@ -1,6 +1,7 @@
 package com.claimflow.claimflow.entity;
 
 import jakarta.persistence.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -26,6 +27,12 @@ public class Claim {
 
     @Column(name = "claim_status", nullable = false)
     private String claimStatus;
+
+    @Column(name = "plan_id")
+    private Long planId;
+
+    @Column(name = "date_of_fault")
+    private LocalDate dateOfFault;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -72,6 +79,22 @@ public class Claim {
 
     public void setClaimStatus(String claimStatus) {
         this.claimStatus = claimStatus;
+    }
+
+    public Long getPlanId() {
+        return planId;
+    }
+
+    public void setPlanId(Long planId) {
+        this.planId = planId;
+    }
+
+    public LocalDate getDateOfFault() {
+        return dateOfFault;
+    }
+
+    public void setDateOfFault(LocalDate dateOfFault) {
+        this.dateOfFault = dateOfFault;
     }
 
     public LocalDateTime getCreatedAt() {

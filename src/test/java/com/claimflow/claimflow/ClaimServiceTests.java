@@ -17,8 +17,12 @@ class ClaimServiceTests {
     private final ClaimRepository repository =
             mock(ClaimRepository.class);
 
-    private final ClaimService service =
-            new ClaimService(repository, mock(JdbcTemplate.class));
+  private final ClaimService service =
+        new ClaimService(
+                repository,
+                mock(JdbcTemplate.class),
+                mock(com.claimflow.claimflow.repository.InsurancePlanRepository.class)
+        );
 
     @Test
     void shouldFindExistingClaim() {
