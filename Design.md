@@ -1,159 +1,107 @@
-# ClaimFlow Design
+## Line-by-Line Payable Calculation
 
-## Project Goal
-ClaimFlow is a Spring Boot backend for managing insurance claims.
+### Project Requirement
 
-## Technology
-- Java 21
-- Spring Boot
-- PostgreSQL
-- Spring Data JPA
-- Flyway
-- Maven
-- JUnit 5
+The system must calculate the payable amount for each claim estimate line and calculate the total payable amount using the business rules documented in the BRD.
 
-## Application Structure
-- Controller: Handles API requests
-- Service: Handles business operations
-- Repository: Reads and saves database records
-- Entity: Represents database tables
+### Business Rules
 
-## Database Tables
-- organisation
-- branch
-- app_user
-- role
-- claim
-- claim_stage_history
+1. Repair estimates contain individual parts and labour lines.
+2. Parts and labour amounts must be calculated separately.
+3. Labour charges must be checked against the applicable rate card.
+4. Labour amounts exceeding the rate card are not payable without written approval.
+5. The total payable amount must respect the plan's remaining payment limit.
+6. The total amount paid on a plan, including repairs, cannot exceed the original invoice value.
+7. Amounts are in whole rupees and must be rounded at the end of the calculation.
+8. Monetary calculations must use decimal arithmetic, not floating-point calculations.
 
-## Claim Features
-- Create a claim
-- List claims
-- Find a claim by ID
-- Update claim status
-- Record status changes
-- Validate required claim details
-- Reject duplicate claim numbers
-- Check that the company exists
+### Depreciation Rules
 
-## Insurance Coverage Validation (BRD R8)
+Depreciation is based on the product's age on the date of fault.
 
-### Business Rule
-A claim can be registered only when its associated insurance plan
-is in force on the date of fault.
+| Product age | Depreciated value percentage |
+|---|---:|
+| Up to 12 months | 100% |
+| Up to 24 months | 80% |
+| Up to 36 months | 65% |
+| Up to 48 months | 50% |
+| Beyond 48 months | 40% |
 
-The system must refuse claim registration if the plan was not
-in force on that date.
+### Beyond Economic Repair (BER)
 
-### BRD Section 11 - Coverage Period
-- Extended warranty starts after the manufacturer warranty ends.
-- Extended warranty lasts 1, 2 or 3 years depending on plan type.
-- Damage protection starts on the invoice date and lasts one year.
-- Manufacturer warranty normally lasts 12 months.
-- Certain TV brands have a 24-month manufacturer warranty.
+If the repair estimate exceeds 70% of the depreciated value, the appliance is considered beyond economic repair.
 
-### Expected Behaviour
-- Allow registration when the plan is in force on the date of fault.
-- Reject registration when the fault occurred before cover starts.
-- Reject registration when the fault occurred after cover ends.
-- Return an appropriate error when registration is rejected.
-- Do not save rejected claims.
+Repair approval must not proceed, and a replacement voucher may be offered.
 
-### Proposed Implementation
-- Add an InsurancePlan entity.
-- Add a plan reference to the Claim entity.
-- Add a dateOfFault field to the Claim entity.
-- Store the effective coverage dates for each plan.
-- Create a new Flyway migration for the required database changes.
-- Validate coverage in ClaimService before saving a claim.
+### Client Example 1 - Service Job Sheet
 
-### Open Point
-BRD Section 15 identifies an open question about calculating the
-correct extended-warranty start date when the supplied plan file
-uses the invoice date.
+| Estimate line | Type | Claimed amount | Approved amount |
+|---|---|---:|---:|
+| Compressor | Part | ₹6,800 | ₹6,800 |
+| Gas charging | Labour | ₹1,200 | ₹900 |
+| Visit charge | Labour | ₹350 | ₹350 |
+| **Total** | | **₹8,350** | **₹8,050** |
 
-Confirm the calculation with the project contact before using
-those dates for imported plans.
+Hand calculation:
 
-### Coverage Validation Status
-- BRD R8 confirmed
-- Business rule documented
-- Implementation pending
-- JUnit coverage tests pending
+- Claimed total = ₹6,800 + ₹1,200 + ₹350 = ₹8,350.
+- Approved total = ₹6,800 + ₹900 + ₹350 = ₹8,050.
 
-## Example Claim Statuses
-- NEW
-- IN_REVIEW
-- APPROVED
-- REJECTED
+The example demonstrates that the approved amount can be lower than the claimed amount.
 
-These are the current example statuses. The complete claim
-workflow must follow BRD requirements R11 and R12.
+The reason for the ₹300 labour reduction must be confirmed against the applicable rate card.
 
-## API Endpoints
-- GET /claims
-- GET /claims/{id}
-- POST /claims
-- PATCH /claims/{id}/status?status=IN_REVIEW
-- GET /organisations
-- POST /organisations
-- GET /branches
-- POST /branches
+### Client Example 2 - Replacement Voucher
 
-## Testing
+| Particular | Amount |
+|---|---:|
+| Original invoice value | ₹32,990 |
+| Depreciation percentage | 65% |
+| Depreciated value before rounding | ₹21,443.50 |
+| Depreciated value after rounding | ₹21,444 |
+| Previous payments | ₹2,350 |
+| **Replacement voucher amount** | **₹19,094** |
 
-### Existing Tests
-- Run Maven tests
-- Verify claim lookup
-- Verify invalid status handling
-- Verify branch creation
-- Verify missing company handling
-- Verify duplicate branch rejection
+Hand calculation:
 
-### Required Coverage Tests
+- ₹32,990 × 65% = ₹21,443.50.
+- Rounded depreciated value = ₹21,444.
+- Voucher amount = ₹21,444 − ₹2,350 = ₹19,094.
 
-#### Test 1 - Cover Is In Force
-- Arrange a plan with a known coverage period.
-- Set the date of fault within the coverage period.
-- Register the claim.
-- Confirm that the claim is saved successfully.
+### Rounding and Monetary Precision
 
-#### Test 2 - Cover Is Not In Force
-- Arrange a plan with a known coverage period.
-- Set the date of fault outside the coverage period.
-- Attempt to register the claim.
-- Confirm that an error is returned.
-- Confirm that the claim is not saved.
+- Follow the BRD rule: amounts are in whole rupees, rounded at the end.
+- The replacement voucher example rounds ₹21,443.50 to ₹21,444.
+- Use Java BigDecimal for monetary calculations.
+- Do not use float or double for money.
+- Confirm the exact rounding mode and when rounding is applied to individual lines.
 
-### Additional Coverage Tests
-- Fault before cover starts
-- Fault after cover ends
-- Fault on the first covered date
-- Fault on the last covered date
+### Open Points Requiring Confirmation
 
-Confirm date boundary rules before finalising these tests.
+1. The applicable labour rate card has not been supplied.
+2. The exact rounding mode needs confirmation.
+3. The method for applying the remaining plan payment limit to individual estimate lines needs confirmation.
+4. Only two relevant worked examples are currently available; the third review case has not been supplied.
 
-### Run Tests
-.\mvnw.cmd test
+### Testing Requirements
 
-### Build Application
-.\mvnw.cmd clean package
+The implementation must eventually verify three review cases against hand calculations.
 
-## Remaining BRD Features
-- Insurance plan management and loading
-- Coverage validation
-- Complete claim stage transitions
-- Claim history with person and time
-- Document handling
-- Service partner assignment
-- Estimate validation
-- Repair or replacement decisions
-- Plan claim limits
-- Organisation and branch management
-- User and role management
+Each test should check:
 
-## Reference
-- SuvidhaAssure BRD v1.0
-- Requirement R8 - Claim registration
+- Individual line payable amounts.
+- Total claimed amount.
+- Total approved/payable amount.
+- Applicable depreciation, where relevant.
+- Remaining plan payment limit.
+- Final rounded amount.
+
+### Implementation Status
+
+- BRD calculation rules documented.
+- Two client examples documented.
+- Java payable calculation pending.
+- Three review-case tests pending.
+- Labour rate-card confirmation pending.
 - Section 11 - Business rules
 - Section 15 - Open points
