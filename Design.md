@@ -1,4 +1,4 @@
-## Line-by-Line Payable Calculation
+﻿## Line-by-Line Payable Calculation
 
 ### Project Requirement
 
@@ -37,41 +37,41 @@ Repair approval must not proceed, and a replacement voucher may be offered.
 
 | Estimate line | Type | Claimed amount | Approved amount |
 |---|---|---:|---:|
-| Compressor | Part | ₹6,800 | ₹6,800 |
-| Gas charging | Labour | ₹1,200 | ₹900 |
-| Visit charge | Labour | ₹350 | ₹350 |
-| **Total** | | **₹8,350** | **₹8,050** |
+| Compressor | Part | â‚¹6,800 | â‚¹6,800 |
+| Gas charging | Labour | â‚¹1,200 | â‚¹900 |
+| Visit charge | Labour | â‚¹350 | â‚¹350 |
+| **Total** | | **â‚¹8,350** | **â‚¹8,050** |
 
 Hand calculation:
 
-- Claimed total = ₹6,800 + ₹1,200 + ₹350 = ₹8,350.
-- Approved total = ₹6,800 + ₹900 + ₹350 = ₹8,050.
+- Claimed total = â‚¹6,800 + â‚¹1,200 + â‚¹350 = â‚¹8,350.
+- Approved total = â‚¹6,800 + â‚¹900 + â‚¹350 = â‚¹8,050.
 
 The example demonstrates that the approved amount can be lower than the claimed amount.
 
-The reason for the ₹300 labour reduction must be confirmed against the applicable rate card.
+The reason for the â‚¹300 labour reduction must be confirmed against the applicable rate card.
 
 ### Client Example 2 - Replacement Voucher
 
 | Particular | Amount |
 |---|---:|
-| Original invoice value | ₹32,990 |
+| Original invoice value | â‚¹32,990 |
 | Depreciation percentage | 65% |
-| Depreciated value before rounding | ₹21,443.50 |
-| Depreciated value after rounding | ₹21,444 |
-| Previous payments | ₹2,350 |
-| **Replacement voucher amount** | **₹19,094** |
+| Depreciated value before rounding | â‚¹21,443.50 |
+| Depreciated value after rounding | â‚¹21,444 |
+| Previous payments | â‚¹2,350 |
+| **Replacement voucher amount** | **â‚¹19,094** |
 
 Hand calculation:
 
-- ₹32,990 × 65% = ₹21,443.50.
-- Rounded depreciated value = ₹21,444.
-- Voucher amount = ₹21,444 − ₹2,350 = ₹19,094.
+- â‚¹32,990 Ã— 65% = â‚¹21,443.50.
+- Rounded depreciated value = â‚¹21,444.
+- Voucher amount = â‚¹21,444 âˆ’ â‚¹2,350 = â‚¹19,094.
 
 ### Rounding and Monetary Precision
 
 - Follow the BRD rule: amounts are in whole rupees, rounded at the end.
-- The replacement voucher example rounds ₹21,443.50 to ₹21,444.
+- The replacement voucher example rounds â‚¹21,443.50 to â‚¹21,444.
 - Use Java BigDecimal for monetary calculations.
 - Do not use float or double for money.
 - Confirm the exact rounding mode and when rounding is applied to individual lines.
@@ -105,3 +105,84 @@ Each test should check:
 - Labour rate-card confirmation pending.
 - Section 11 - Business rules
 - Section 15 - Open points
+- ## Line-by-Line Payable Calculation
+
+### Business Rule
+The system must calculate the payable amount for each estimate line separately and then calculate the total payable amount.
+
+### Estimate Line Details
+Each estimate line contains:
+- Description
+- Type (PART or LABOUR)
+- Claimed amount
+- Approved amount
+
+### Calculation Rules
+- Each line must be validated before calculation.
+- Approved amount must not exceed claimed amount.
+- Negative amounts are not allowed.
+- The total claimed amount is the sum of all claimed estimate lines.
+- The total payable amount is the sum of all approved estimate lines.
+- Amounts must be represented using BigDecimal.
+- Amounts are in whole rupees and must be rounded at the end.
+- Use HALF_UP rounding as a provisional implementation consistent with the available example; confirm the exact rounding mode with the project contact.
+
+### Available Review Case 1 - Repair Estimate
+| Description | Claimed | Approved |
+|---|---:|---:|
+| Compressor part | â‚¹6,800 | â‚¹6,800 |
+| Gas charging labour | â‚¹1,200 | â‚¹900 |
+| Visit charge | â‚¹350 | â‚¹350 |
+| **Total** | **â‚¹8,350** | **â‚¹8,050** |
+
+### Available Review Case 2 - Replacement Voucher
+- Invoice value: â‚¹32,990
+- Depreciation rate: 65%
+- Depreciated value: â‚¹21,443.50
+- Rounded depreciated value: â‚¹21,444
+- Previously paid amount: â‚¹2,350
+- Replacement voucher: â‚¹19,094
+
+### Open Points
+- The third review case has not been supplied.
+- The labour rate card has not been supplied.
+- The rule for allocating remaining plan limits across individual estimate lines has not been supplied.
+- Confirm the exact rounding mode and line-level calculation rules with the project contact.
+
+### Testing
+Verify the available review cases against hand calculations. Add the third review case when its source data becomes available.
+## Payable Calculation
+
+### Business Rule
+The payable amount is calculated using individual claim estimate lines. The total payable is the sum of the approved amounts for all lines. Amounts are calculated using `BigDecimal` and rounded to whole rupees at the end using HALF_UP rounding, provisionally pending confirmation of the exact documented rounding mode.
+
+### Repair Estimate Review Case
+
+| Description | Claimed (â‚¹) | Approved (â‚¹) |
+|---|---:|---:|
+| Compressor part | 6,800 | 6,800 |
+| Gas charging labour | 1,200 | 900 |
+| Visit charge | 350 | 350 |
+| **Total** | **8,350** | **8,050** |
+
+### Replacement Voucher Review Case
+
+- Invoice value: â‚¹32,990
+- Depreciation: 65%
+- Depreciated value: â‚¹21,443.50
+- Rounded value: â‚¹21,444
+- Previously paid: â‚¹2,350
+- Voucher amount: â‚¹19,094
+
+
+### Validation
+- Estimate lines must not be empty.
+- Amounts cannot be negative.
+- Approved amounts cannot exceed claimed amounts.
+- Calculations use `BigDecimal`.
+
+### Outstanding Information
+- Third review case is not yet available.
+- Labour rate-card rules are not available.
+- Exact rounding mode needs confirmation.
+- Rules for allocating remaining plan limits need confirmation.
