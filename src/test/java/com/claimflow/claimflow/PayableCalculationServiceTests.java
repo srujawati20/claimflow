@@ -102,7 +102,8 @@ class PayableCalculationServiceTests {
         BigDecimal roundedValue = depreciatedValue
                 .setScale(0, RoundingMode.HALF_UP);
 
-        BigDecimal voucherAmount = roundedValue.subtract(previouslyPaid);
+        BigDecimal voucherAmount =
+                roundedValue.subtract(previouslyPaid);
 
         assertEquals(new BigDecimal("21444"), roundedValue);
         assertEquals(new BigDecimal("19094"), voucherAmount);
@@ -111,13 +112,27 @@ class PayableCalculationServiceTests {
     @Test
     void shouldRoundAmountsAtTheEnd() {
 
-        BigDecimal amount = new BigDecimal("21443.50");
-
-        BigDecimal rounded = amount.setScale(
-                0,
-                RoundingMode.HALF_UP
+        var lines = List.of(
+                new PayableCalculationService.EstimateLine(
+                        "Part 1",
+                        "PART",
+                        new BigDecimal("100.25"),
+                        new BigDecimal("80.25")
+                ),
+                new PayableCalculationService.EstimateLine(
+                        "Part 2",
+                        "PART",
+                        new BigDecimal("100.25"),
+                        new BigDecimal("80.25")
+                )
         );
 
-        assertEquals(new BigDecimal("21444"), rounded);
+        var result = service.calculate(lines);
+
+        // 100.25 + 100.25 = 200.50, rounded to 201
+        assertEquals(new BigDecimal("201"), result.totalClaimed());
+
+        // 80.25 + 80.25 = 160.50, rounded to 161
+        assertEquals(new BigDecimal("161"), result.totalPayable());
     }
 }
