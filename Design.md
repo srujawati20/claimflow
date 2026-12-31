@@ -251,11 +251,13 @@ Hand calculation:
 -
 ## Depreciation and Beyond Economic Repair (BER)
 
+## Depreciation and Beyond Economic Repair (BER)
+
 ### 1. Depreciation calculation
 
-Depreciated value is calculated using the product age in months from the invoice date.
+Depreciated value is calculated using the product's age in months on the date of fault, measured from the invoice date.
 
-| Product age | Depreciated value |
+| Product age at date of fault | Depreciated value |
 |---|---:|
 | Up to 12 months | 100% |
 | Up to 24 months | 80% |
@@ -263,8 +265,28 @@ Depreciated value is calculated using the product age in months from the invoice
 | Up to 48 months | 50% |
 | Beyond 48 months | 40% |
 
-The calculation uses BigDecimal to avoid floating-point precision errors. The final amount is rounded to whole rupees.
+The calculation uses `BigDecimal` to avoid floating-point precision errors. Amounts are expressed in whole rupees and rounded at the end.
 
+### 2. Beyond Economic Repair (BER)
+
+A repair is considered Beyond Economic Repair when the repair estimate exceeds 70% of the depreciated value.
+
+**Formula:**
+
+BER threshold = Depreciated value × 70%
+
+- If the repair estimate is below the threshold, BER does not apply.
+- If the repair estimate equals the threshold, BER does not apply.
+- If the repair estimate exceeds the threshold, BER applies. Repair cannot be approved, and a replacement voucher is offered.
+
+### 3. Verification
+
+JUnit tests verify:
+- All five depreciation tiers.
+- Replacement voucher arithmetic.
+- Repair estimate below the BER threshold.
+- Repair estimate exactly at the BER threshold.
+- Repair estimate above the BER threshold.
 ### 2. Beyond Economic Repair (BER)
 
 A repair is considered Beyond Economic Repair when the repair estimate exceeds 70% of the depreciated value.
