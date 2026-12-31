@@ -20,20 +20,17 @@ class PayableCalculationServiceTests {
 
         var lines = List.of(
                 new PayableCalculationService.EstimateLine(
-                        "Compressor part",
-                        "PART",
+                        "Compressor part", "PART",
                         new BigDecimal("6800"),
                         new BigDecimal("6800")
                 ),
                 new PayableCalculationService.EstimateLine(
-                        "Gas charging labour",
-                        "LABOUR",
+                        "Gas charging labour", "LABOUR",
                         new BigDecimal("1200"),
                         new BigDecimal("900")
                 ),
                 new PayableCalculationService.EstimateLine(
-                        "Visit charge",
-                        "LABOUR",
+                        "Visit charge", "LABOUR",
                         new BigDecimal("350"),
                         new BigDecimal("350")
                 )
@@ -41,23 +38,17 @@ class PayableCalculationServiceTests {
 
         var result = service.calculate(lines);
 
-        // Verify individual line payable amounts
-        assertEquals(
-                new BigDecimal("6800"),
-                result.lines().get(0).approvedAmount()
-        );
+        // Verify payable amount for each individual line.
+        assertEquals(new BigDecimal("6800"),
+                result.lines().get(0).payableAmount());
 
-        assertEquals(
-                new BigDecimal("900"),
-                result.lines().get(1).approvedAmount()
-        );
+        assertEquals(new BigDecimal("900"),
+                result.lines().get(1).payableAmount());
 
-        assertEquals(
-                new BigDecimal("350"),
-                result.lines().get(2).approvedAmount()
-        );
+        assertEquals(new BigDecimal("350"),
+                result.lines().get(2).payableAmount());
 
-        // Verify total amounts
+        // Verify totals.
         assertEquals(new BigDecimal("8350"), result.totalClaimed());
         assertEquals(new BigDecimal("8050"), result.totalPayable());
     }
@@ -76,8 +67,7 @@ class PayableCalculationServiceTests {
 
         var lines = List.of(
                 new PayableCalculationService.EstimateLine(
-                        "Compressor part",
-                        "PART",
+                        "Compressor part", "PART",
                         new BigDecimal("1000"),
                         new BigDecimal("1200")
                 )
@@ -114,14 +104,12 @@ class PayableCalculationServiceTests {
 
         var lines = List.of(
                 new PayableCalculationService.EstimateLine(
-                        "Part 1",
-                        "PART",
+                        "Part 1", "PART",
                         new BigDecimal("100.25"),
                         new BigDecimal("80.25")
                 ),
                 new PayableCalculationService.EstimateLine(
-                        "Part 2",
-                        "PART",
+                        "Part 2", "PART",
                         new BigDecimal("100.25"),
                         new BigDecimal("80.25")
                 )
@@ -129,10 +117,7 @@ class PayableCalculationServiceTests {
 
         var result = service.calculate(lines);
 
-        // 100.25 + 100.25 = 200.50, rounded to 201
         assertEquals(new BigDecimal("201"), result.totalClaimed());
-
-        // 80.25 + 80.25 = 160.50, rounded to 161
         assertEquals(new BigDecimal("161"), result.totalPayable());
     }
 }

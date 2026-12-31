@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -17,8 +18,15 @@ public class PayableCalculationService {
             BigDecimal approvedAmount
     ) {}
 
+    public record PayableLine(
+            String description,
+            String type,
+            BigDecimal claimedAmount,
+            BigDecimal payableAmount
+    ) {}
+
     public record CalculationResult(
-            List<EstimateLine> lines,
+            List<PayableLine> lines,
             BigDecimal totalClaimed,
             BigDecimal totalPayable
     ) {}
@@ -32,6 +40,8 @@ public class PayableCalculationService {
 
         BigDecimal totalClaimed = BigDecimal.ZERO;
         BigDecimal totalPayable = BigDecimal.ZERO;
+
+        List<PayableLine> payableLines = new ArrayList<>();
 
         for (EstimateLine line : lines) {
 
@@ -61,13 +71,19 @@ public class PayableCalculationService {
                         "Approved amount cannot exceed claimed amount");
             }
 
-            // Add each estimate line separately.
-            totalClaimed = totalClaimed.add(line.claimedAmount());
+            BigDecimal linePayable = line.approvedAmount();
 
-            totalPayable = totalPayable.add(line.approvedAmount());
+            payableLines.add(new PayableLine(
+                    line.description(),
+                    line.type(),
+                    line.claimedAmount(),
+                    linePayable
+            ));
+
+            totalClaimed = totalClaimed.add(line.claimedAmount());
+            totalPayable = totalPayable.add(linePayable);
         }
 
-        // Round only after all lines have been added.
         totalClaimed = totalClaimed.setScale(
                 0, RoundingMode.HALF_UP);
 
@@ -75,7 +91,7 @@ public class PayableCalculationService {
                 0, RoundingMode.HALF_UP);
 
         return new CalculationResult(
-                List.copyOf(lines),
+                List.copyOf(payableLines),
                 totalClaimed,
                 totalPayable
         );

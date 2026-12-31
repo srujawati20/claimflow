@@ -153,3 +153,42 @@ The replacement voucher test currently checks the arithmetic directly; it does n
 The current Java implementation validates estimate lines, calculates claimed and approved totals separately, and rounds the final totals using `BigDecimal` and provisional `HALF_UP` rounding.
 
 The available repair estimate and replacement voucher examples are documented. Additional client information is required to complete the remaining business rules and verify all three requested review cases.
+## Payable Calculation Implementation – Test Results
+
+### Implementation
+
+- The server processes each claim estimate line separately.
+- Each line contains a description, type, claimed amount and approved amount.
+- The service returns a separate payable amount for every estimate line.
+- Approved amounts cannot exceed claimed amounts.
+- Negative amounts and incomplete estimate lines are rejected.
+- Monetary calculations use `BigDecimal`.
+- Claimed and payable totals are calculated by adding all lines before rounding.
+- Totals are rounded to whole rupees using `HALF_UP`.
+
+### Verification
+
+The following cases have been tested:
+
+1. **Repair estimate:** Claimed total ₹8,350; payable total ₹8,050.
+2. **Replacement voucher calculation:** Depreciated value ₹21,444; voucher amount ₹19,094.
+3. **Rounding:** Multiple decimal-valued estimate lines are added before the totals are rounded.
+
+### Automated Test Results
+
+Command: `mvnw.cmd clean test`
+
+- Total tests: 14
+- Failures: 0
+- Errors: 0
+- Skipped: 0
+- Result: BUILD SUCCESS
+
+### Outstanding Client Confirmations
+
+- A third actual client review case is still required.
+- The labour rate card is not yet available.
+- The rounding mode should be confirmed by the client.
+- Payment-limit allocation rules require confirmation.
+
+The replacement voucher calculation is currently verified through a direct unit test; it is not yet implemented as part of the payable calculation service.
