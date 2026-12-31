@@ -1,49 +1,72 @@
-﻿# ClaimFlow - Design Document
+﻿# ClaimFlow – Design Document
 
-## 1. Line-by-Line Payable Calculation
+## 1. Project Overview
 
-### Project Requirement
+ClaimFlow is a Spring Boot backend application for managing insurance claims, organisations, branches, insurance plans and claim status history.
 
-The system must calculate payable amounts using individual claim estimate lines and calculate the total payable amount according to the documented business rules.
+The application uses Java 21, Spring Boot, PostgreSQL, Spring Data JPA, Flyway, Maven and JUnit 5.
 
-## 2. Business Rules
+## 2. Claim Registration and Insurance Coverage
 
-1. Repair estimates contain individual parts and labour lines.
-2. Parts and labour amounts must be identified separately.
-3. Labour charges must be checked against the applicable rate card.
-4. Labour amounts exceeding the rate card are not payable without written approval.
-5. Total payable must respect the plan's remaining payment limit.
-6. Total payments under a plan, including repairs, cannot exceed the original invoice value.
-7. Amounts are in whole rupees and must be rounded at the end of the calculation.
-8. Monetary calculations must use decimal arithmetic, not floating-point calculations.
+A claim can be registered only when the associated insurance plan is in force on the date of fault.
 
-## 3. Estimate Line Details
+### Business Rules
+
+- Company ID is required.
+- Claim number is required and must be unique within a company.
+- Customer name is required.
+- Insurance plan ID and date of fault are required.
+- The insurance plan must belong to the same company as the claim.
+- The date of fault must fall within the plan's coverage period.
+- Both coverage start and end dates are inclusive.
+- Claims outside the coverage period must be rejected.
+- Rejected claims must not be saved.
+
+### Implementation Status
+
+Implemented in `ClaimService` and `InsurancePlan`.
+
+JUnit tests in `ClaimCoverageTests` verify successful registration and rejection when cover is not in force.
+
+## 3. Line-by-Line Payable Calculation
+
+Repair estimates contain individual parts and labour lines.
 
 Each estimate line contains:
-
 - Description
 - Type (PART or LABOUR)
 - Claimed amount
 - Approved amount
 
-### Calculation and Validation Rules
+### Validation Rules
 
-- Estimate lines must not be empty.
-- Each estimate line must contain the required details.
+- Estimate lines cannot be empty.
+- Required line values cannot be null.
 - Negative amounts are not allowed.
-- Approved amount must not exceed claimed amount.
-- Total claimed amount is the sum of all claimed estimate lines.
-- Total payable amount is the sum of all approved estimate lines.
+- Approved amounts cannot exceed claimed amounts.
+- Claimed and approved amounts are calculated separately.
 - Monetary calculations use Java `BigDecimal`.
 - Totals are rounded to whole rupees after all lines have been added.
 
-**Rounding implementation:** `HALF_UP` is currently used provisionally, consistent with the available replacement voucher example. The exact rounding mode still requires confirmation from the project contact.
+### Rounding
+
+`HALF_UP` is currently implemented provisionally. The final rounding rule requires confirmation from the project contact.
+
+### Implementation Status
+
+Implemented in `PayableCalculationService`.
+
+The supplied repair estimate example is tested:
+- Total claimed: ₹8,350
+- Total payable: ₹8,050
+
+Labour rate-card validation is not yet implemented because the applicable rate card has not been supplied.
 
 ## 4. Depreciation Rules
 
-Depreciation is based on the product's age on the date of fault.
+Depreciation is based on the product's age in months on the date of fault, measured from the invoice date.
 
-| Product age | Depreciated value percentage |
+| Product age | Depreciated value |
 |---|---:|
 | Up to 12 months | 100% |
 | Up to 24 months | 80% |
@@ -51,37 +74,42 @@ Depreciation is based on the product's age on the date of fault.
 | Up to 48 months | 50% |
 | Beyond 48 months | 40% |
 
+### Implementation Status
+
+The `calculateDepreciatedValue()` method is implemented in `PayableCalculationService`.
+
+All five depreciation tiers are covered by unit tests.
+
+However, automatic calculation of product age from invoice date and date of fault is not yet connected to the claim workflow.
+
 ## 5. Beyond Economic Repair (BER)
 
-If the repair estimate exceeds 70% of the depreciated value, the appliance is considered beyond economic repair.
+An appliance is considered Beyond Economic Repair when the repair estimate exceeds 70% of its depreciated value.
 
-- Repair approval must not proceed.
+Formula:
+
+BER threshold = Depreciated value × 70%
+
+Rules:
+- Below 70%: BER does not apply.
+- Exactly 70%: BER does not apply.
+- Above 70%: BER applies.
+- Repair approval must not proceed when BER applies.
 - A replacement voucher may be offered.
 
-## 6. Client Example 1 - Service Job Sheet
+### Implementation Status
 
-| Estimate line | Type | Claimed amount | Approved amount |
-|---|---|---:|---:|
-| Compressor | Part | ₹6,800 | ₹6,800 |
-| Gas charging | Labour | ₹1,200 | ₹900 |
-| Visit charge | Labour | ₹350 | ₹350 |
-| **Total** | | **₹8,350** | **₹8,050** |
+The `isBeyondEconomicRepair()` method is implemented and tested for estimates below, equal to and above the threshold.
 
-### Hand Calculation
+Integration with the actual claim approval workflow is still pending.
 
-Claimed total:
+## 6. Replacement Voucher
 
-₹6,800 + ₹1,200 + ₹350 = ₹8,350
+The replacement voucher is calculated using:
 
-Approved total:
+Voucher amount = Depreciated value − Previous payments under the plan.
 
-₹6,800 + ₹900 + ₹350 = ₹8,050
-
-The example demonstrates that an approved amount can be lower than the claimed amount.
-
-The reason for the ₹300 labour reduction must be confirmed against the applicable rate card.
-
-## 7. Client Example 2 - Replacement Voucher
+### Available Client Example
 
 | Particular | Amount |
 |---|---:|
@@ -90,220 +118,88 @@ The reason for the ₹300 labour reduction must be confirmed against the applica
 | Depreciated value before rounding | ₹21,443.50 |
 | Depreciated value after rounding | ₹21,444 |
 | Previous payments | ₹2,350 |
-| **Replacement voucher amount** | **₹19,094** |
+| Replacement voucher | ₹19,094 |
 
-### Hand Calculation
+### Implementation Status
 
-- ₹32,990 × 65% = ₹21,443.50
-- Rounded depreciated value = ₹21,444
-- Voucher amount = ₹21,444 − ₹2,350 = ₹19,094
+The example's arithmetic is verified by a unit test.
 
-## 8. Testing Requirements
+A dedicated voucher calculation method and integration with the claim workflow are still pending.
 
-The implementation must eventually verify three review cases against hand calculations.
+## 7. Plan Payment Limits
 
-Each review case should verify, where applicable:
+The total amount paid under a plan, including repair payments, must not exceed the original invoice value.
 
-- Individual line payable amounts.
-- Total claimed amount.
-- Total approved/payable amount.
-- Applicable depreciation.
-- Remaining plan payment limit.
-- Final rounded amount.
+The payable calculation must also respect the remaining payment limit under the plan.
 
-### Currently Available Test Coverage
+### Implementation Status
 
-The current test class contains five tests:
+These payment-limit rules are not yet implemented in the application workflow.
 
-1. Calculates payable totals for the supplied repair estimate.
-2. Rejects empty estimate lines.
-3. Rejects approved amounts greater than claimed amounts.
-4. Checks the replacement voucher example using a hand calculation in the test.
-5. Checks that the service adds estimate lines before rounding the final totals.
+The allocation method and required historical payment information need to be confirmed.
 
-The replacement voucher test currently checks the arithmetic directly; it does not test a voucher calculation method in the service.
+## 8. Testing and Verification
 
-## 9. Implementation Status
+The project uses JUnit 5 and Mockito for automated testing.
 
-| Requirement | Status |
-|---|---|
-| Estimate line validation | Implemented |
-| Claimed and approved total calculation | Implemented |
-| BigDecimal monetary arithmetic | Implemented |
-| Final total rounding using HALF_UP | Implemented provisionally |
-| Repair estimate example | Tested |
-| Replacement voucher hand calculation | Tested directly in test |
-| Depreciation calculation in service | Pending |
-| BER calculation in service | Pending |
-| Labour rate-card validation | Pending |
-| Remaining plan payment limit | Pending |
-| Original invoice payment limit | Pending |
-| Third client review case | Awaiting client information |
+### Current Test Coverage
 
-## 10. Open Points Requiring Confirmation
+- Branch service tests.
+- Claim registration and coverage tests.
+- Claim service tests.
+- Payable calculation tests.
+- Depreciation tier tests.
+- BER threshold tests.
+- Application context test.
 
-1. The applicable labour rate card has not been supplied.
-2. The exact rounding mode needs confirmation.
-3. The method for applying the remaining plan payment limit to individual estimate lines needs confirmation.
-4. The third client review case has not been supplied.
-5. Further information is required to implement the remaining invoice-value payment limit.
+### Latest Reported Test Results
 
-## 11. Conclusion
+Command: `.\mvnw.cmd clean test`
 
-The current Java implementation validates estimate lines, calculates claimed and approved totals separately, and rounds the final totals using `BigDecimal` and provisional `HALF_UP` rounding.
-
-The available repair estimate and replacement voucher examples are documented. Additional client information is required to complete the remaining business rules and verify all three requested review cases.
-## Payable Calculation Implementation – Test Results
-
-### Implementation
-
-- The server processes each claim estimate line separately.
-- Each line contains a description, type, claimed amount and approved amount.
-- The service returns a separate payable amount for every estimate line.
-- Approved amounts cannot exceed claimed amounts.
-- Negative amounts and incomplete estimate lines are rejected.
-- Monetary calculations use `BigDecimal`.
-- Claimed and payable totals are calculated by adding all lines before rounding.
-- Totals are rounded to whole rupees using `HALF_UP`.
-
-### Verification
-
-The following cases have been tested:
-
-1. **Repair estimate:** Claimed total ₹8,350; payable total ₹8,050.
-2. **Replacement voucher calculation:** Depreciated value ₹21,444; voucher amount ₹19,094.
-3. **Rounding:** Multiple decimal-valued estimate lines are added before the totals are rounded.
-
-### Automated Test Results
-
-Command: `mvnw.cmd clean test`
-
-- Total tests: 14
+- Total tests: 19
 - Failures: 0
 - Errors: 0
 - Skipped: 0
 - Result: BUILD SUCCESS
 
-### Outstanding Client Confirmations
+These results verify the current automated tests, not full BRD compliance.
 
-- A third actual client review case is still required.
-- The labour rate card is not yet available.
-- The rounding mode should be confirmed by the client.
-- Payment-limit allocation rules require confirmation.
+## 9. Open Requirements
 
-The replacement voucher calculation is currently verified through a direct unit test; it is not yet implemented as part of the payable calculation service.
-## Three Payable Calculation Verification Scenarios
+The following items still require implementation or confirmation:
 
-These scenarios are used for automated verification. Scenarios 1 and 2 are based on the available client examples. Scenario 3 is an illustrative test scenario, not an actual client review case.
+1. Automatic depreciation using invoice date and date of fault.
+2. BER enforcement during claim approval.
+3. Replacement voucher calculation in the service.
+4. Previous payment tracking and plan payment limits.
+5. Labour rate-card validation.
+6. Approval authority limits.
+7. Claim frequency and repeat-fault rules.
+8. Claim workflow transition restrictions.
+9. Attachments and required document validation.
+10. Service partner assignment and access restrictions.
+11. Full claim history with user and timestamp.
+12. The actual third client review case.
+13. Confirmation of the rounding rule and other outstanding client decisions.
 
-### Scenario 1: Repair Estimate (Client Example 1)
+## 10. Implementation Plan
 
-| Estimate line | Claimed (₹) | Payable (₹) |
-|---|---:|---:|
-| Compressor part | 6,800 | 6,800 |
-| Gas charging labour | 1,200 | 900 |
-| Visit charge | 350 | 350 |
-| **Total** | **8,350** | **8,050** |
+The remaining work will be completed in this order:
 
-Hand calculation:
+1. Implement automatic depreciation based on invoice and fault dates.
+2. Integrate BER validation into claim approval.
+3. Implement replacement voucher calculation.
+4. Implement plan payment limits.
+5. Implement remaining business rules when the required information is available.
+6. Add JUnit tests for new functionality.
+7. Verify the complete claim workflow.
+8. Run the full Maven test suite.
+9. Commit and push the completed changes to GitHub.
 
-- Claimed = 6,800 + 1,200 + 350 = ₹8,350
-- Payable = 6,800 + 900 + 350 = ₹8,050
+## 11. Conclusion
 
-### Scenario 2: Replacement Voucher (Client Example 2)
+ClaimFlow currently supports organisation, branch and claim management, insurance coverage validation, claim status history and standalone payable, depreciation and BER calculations.
 
-Given:
+The existing automated tests pass.
 
-- Original invoice = ₹32,990
-- Depreciation rate = 65%
-- Previous payments = ₹2,350
-
-Hand calculation:
-
-- Depreciated value = 32,990 × 0.65 = ₹21,443.50
-- Rounded value = ₹21,444
-- Voucher = 21,444 − 2,350 = ₹19,094
-
-### Scenario 3: Multiple Estimate Lines (Illustrative Test)
-
-This is an illustrative test of the rounding rule, not a client review case.
-
-| Estimate line | Claimed (₹) | Payable (₹) |
-|---|---:|---:|
-| Part 1 | 100.25 | 80.25 |
-| Part 2 | 100.25 | 80.25 |
-
-Hand calculation:
-
-- Claimed total = 100.25 + 100.25 = ₹200.50
-- Rounded claimed total = ₹201
-- Payable total = 80.25 + 80.25 = ₹160.50
-- Rounded payable total = ₹161
-
-### Verification Status
-
-- All three scenarios have automated tests.
-- Scenarios 1 and 2 use available client examples.
-- Scenario 3 is illustrative.
-- The actual third client review case has not been supplied.
-- HALF_UP is implemented provisionally and requires client confirmation.
-- Labour rate-card and payment-limit rules remain subject to client confirmation.
--
-## Depreciation and Beyond Economic Repair (BER)
-
-## Depreciation and Beyond Economic Repair (BER)
-
-### 1. Depreciation calculation
-
-Depreciated value is calculated using the product's age in months on the date of fault, measured from the invoice date.
-
-| Product age at date of fault | Depreciated value |
-|---|---:|
-| Up to 12 months | 100% |
-| Up to 24 months | 80% |
-| Up to 36 months | 65% |
-| Up to 48 months | 50% |
-| Beyond 48 months | 40% |
-
-The calculation uses `BigDecimal` to avoid floating-point precision errors. Amounts are expressed in whole rupees and rounded at the end.
-
-### 2. Beyond Economic Repair (BER)
-
-A repair is considered Beyond Economic Repair when the repair estimate exceeds 70% of the depreciated value.
-
-**Formula:**
-
-BER threshold = Depreciated value × 70%
-
-- If the repair estimate is below the threshold, BER does not apply.
-- If the repair estimate equals the threshold, BER does not apply.
-- If the repair estimate exceeds the threshold, BER applies. Repair cannot be approved, and a replacement voucher is offered.
-
-### 3. Verification
-
-JUnit tests verify:
-- All five depreciation tiers.
-- Replacement voucher arithmetic.
-- Repair estimate below the BER threshold.
-- Repair estimate exactly at the BER threshold.
-- Repair estimate above the BER threshold.
-### 2. Beyond Economic Repair (BER)
-
-A repair is considered Beyond Economic Repair when the repair estimate exceeds 70% of the depreciated value.
-
-Formula:
-
-BER threshold = Depreciated value × 70%
-
-- If the repair estimate is below the threshold, BER does not apply.
-- If the repair estimate equals the threshold, BER does not apply.
-- If the repair estimate exceeds the threshold, BER applies.
-
-### 3. Verification
-
-JUnit tests verify:
-- All five depreciation tiers.
-- Replacement voucher arithmetic.
-- Repair estimate below the BER threshold.
-- Repair estimate exactly at the BER threshold.
-- Repair estimate above the BER threshold.
+Further business-rule implementation and end-to-end workflow verification are required before claiming full compliance with the BRD.
