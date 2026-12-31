@@ -192,3 +192,59 @@ Command: `mvnw.cmd clean test`
 - Payment-limit allocation rules require confirmation.
 
 The replacement voucher calculation is currently verified through a direct unit test; it is not yet implemented as part of the payable calculation service.
+## Three Payable Calculation Verification Scenarios
+
+These scenarios are used for automated verification. Scenarios 1 and 2 are based on the available client examples. Scenario 3 is an illustrative test scenario, not an actual client review case.
+
+### Scenario 1: Repair Estimate (Client Example 1)
+
+| Estimate line | Claimed (₹) | Payable (₹) |
+|---|---:|---:|
+| Compressor part | 6,800 | 6,800 |
+| Gas charging labour | 1,200 | 900 |
+| Visit charge | 350 | 350 |
+| **Total** | **8,350** | **8,050** |
+
+Hand calculation:
+
+- Claimed = 6,800 + 1,200 + 350 = ₹8,350
+- Payable = 6,800 + 900 + 350 = ₹8,050
+
+### Scenario 2: Replacement Voucher (Client Example 2)
+
+Given:
+
+- Original invoice = ₹32,990
+- Depreciation rate = 65%
+- Previous payments = ₹2,350
+
+Hand calculation:
+
+- Depreciated value = 32,990 × 0.65 = ₹21,443.50
+- Rounded value = ₹21,444
+- Voucher = 21,444 − 2,350 = ₹19,094
+
+### Scenario 3: Multiple Estimate Lines (Illustrative Test)
+
+This is an illustrative test of the rounding rule, not a client review case.
+
+| Estimate line | Claimed (₹) | Payable (₹) |
+|---|---:|---:|
+| Part 1 | 100.25 | 80.25 |
+| Part 2 | 100.25 | 80.25 |
+
+Hand calculation:
+
+- Claimed total = 100.25 + 100.25 = ₹200.50
+- Rounded claimed total = ₹201
+- Payable total = 80.25 + 80.25 = ₹160.50
+- Rounded payable total = ₹161
+
+### Verification Status
+
+- All three scenarios have automated tests.
+- Scenarios 1 and 2 use available client examples.
+- Scenario 3 is illustrative.
+- The actual third client review case has not been supplied.
+- HALF_UP is implemented provisionally and requires client confirmation.
+- Labour rate-card and payment-limit rules remain subject to client confirmation.
