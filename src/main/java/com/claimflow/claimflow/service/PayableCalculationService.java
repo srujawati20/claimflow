@@ -1,99 +1,132 @@
 
 package com.claimflow.claimflow.service;
 
-import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
-@Service
 public class PayableCalculationService {
 
     public record EstimateLine(
             String description,
             String type,
             BigDecimal claimedAmount,
-            BigDecimal approvedAmount
-    ) {}
+            BigDecimal approvedAmount) {
+    }
 
     public record PayableLine(
             String description,
             String type,
             BigDecimal claimedAmount,
-            BigDecimal payableAmount
-    ) {}
+            BigDecimal payableAmount) {
+    }
 
     public record CalculationResult(
             List<PayableLine> lines,
             BigDecimal totalClaimed,
-            BigDecimal totalPayable
-    ) {}
+            BigDecimal totalPayable) {
+    }
 
-    public CalculationResult calculate(List<EstimateLine> lines) {
+    public CalculationResult calculate(List<EstimateLine> estimateLines) {
 
-        if (lines == null || lines.isEmpty()) {
+        if (estimateLines == null || estimateLines.isEmpty()) {
             throw new IllegalArgumentException(
-                    "At least one estimate line is required");
+                    "Estimate lines cannot be empty");
         }
+
+        List<PayableLine> payableLines = new ArrayList<>();
 
         BigDecimal totalClaimed = BigDecimal.ZERO;
         BigDecimal totalPayable = BigDecimal.ZERO;
 
-        List<PayableLine> payableLines = new ArrayList<>();
-
-        for (EstimateLine line : lines) {
+        for (EstimateLine line : estimateLines) {
 
             if (line == null
                     || line.description() == null
-                    || line.description().isBlank()
                     || line.type() == null
-                    || line.type().isBlank()
                     || line.claimedAmount() == null
                     || line.approvedAmount() == null) {
-
                 throw new IllegalArgumentException(
-                        "Estimate line details are required");
+                        "Estimate line values cannot be null");
             }
 
             if (line.claimedAmount().signum() < 0
                     || line.approvedAmount().signum() < 0) {
-
                 throw new IllegalArgumentException(
                         "Amounts cannot be negative");
             }
 
-            if (line.approvedAmount()
-                    .compareTo(line.claimedAmount()) > 0) {
-
+            if (line.approvedAmount().compareTo(line.claimedAmount()) > 0) {
                 throw new IllegalArgumentException(
                         "Approved amount cannot exceed claimed amount");
             }
-
-            BigDecimal linePayable = line.approvedAmount();
 
             payableLines.add(new PayableLine(
                     line.description(),
                     line.type(),
                     line.claimedAmount(),
-                    linePayable
-            ));
+                    line.approvedAmount()));
 
             totalClaimed = totalClaimed.add(line.claimedAmount());
-            totalPayable = totalPayable.add(linePayable);
+            totalPayable = totalPayable.add(line.approvedAmount());
         }
-
-        totalClaimed = totalClaimed.setScale(
-                0, RoundingMode.HALF_UP);
-
-        totalPayable = totalPayable.setScale(
-                0, RoundingMode.HALF_UP);
 
         return new CalculationResult(
                 List.copyOf(payableLines),
-                totalClaimed,
-                totalPayable
-        );
+                totalClaimed.setScale(0, RoundingMode.HALF_UP),
+                totalPayable.setScale(0, RoundingMode.HALF_UP));
+    }
+
+    public BigDecimal calculateDepreciatedValue(
+            BigDecimal originalInvoiceValue,
+            int ageInMonths) {
+
+        if (originalInvoiceValue == null
+                || originalInvoiceValue.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Original invoice value cannot be null or negative");
+        }
+
+        if (ageInMonths < 0) {
+            throw new IllegalArgumentException(
+                    "Product age cannot be negative");
+        }
+
+        BigDecimal depreciationRate;
+
+        if (ageInMonths <= 12) {
+            depreciationRate = new BigDecimal("1.00");
+        } else if (ageInMonths <= 24) {
+            depreciationRate = new BigDecimal("0.80");
+        } else if (ageInMonths <= 36) {
+            depreciationRate = new BigDecimal("0.65");
+        } else if (ageInMonths <= 48) {
+            depreciationRate = new BigDecimal("0.50");
+        } else {
+            depreciationRate = new BigDecimal("0.40");
+        }
+
+        return originalInvoiceValue
+                .multiply(depreciationRate)
+                .setScale(0, RoundingMode.HALF_UP);
+    }
+
+    public boolean isBeyondEconomicRepair(
+            BigDecimal repairEstimate,
+            BigDecimal depreciatedValue) {
+
+        if (repairEstimate == null
+                || depreciatedValue == null
+                || repairEstimate.signum() < 0
+                || depreciatedValue.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Repair estimate and depreciated value must be non-null and non-negative");
+        }
+
+        BigDecimal threshold = depreciatedValue
+                .multiply(new BigDecimal("0.70"));
+
+        return repairEstimate.compareTo(threshold) > 0;
     }
 }

@@ -248,3 +248,40 @@ Hand calculation:
 - The actual third client review case has not been supplied.
 - HALF_UP is implemented provisionally and requires client confirmation.
 - Labour rate-card and payment-limit rules remain subject to client confirmation.
+-
+## Depreciation and Beyond Economic Repair (BER)
+
+### 1. Depreciation calculation
+
+Depreciated value is calculated using the product age in months from the invoice date.
+
+| Product age | Depreciated value |
+|---|---:|
+| Up to 12 months | 100% |
+| Up to 24 months | 80% |
+| Up to 36 months | 65% |
+| Up to 48 months | 50% |
+| Beyond 48 months | 40% |
+
+The calculation uses BigDecimal to avoid floating-point precision errors. The final amount is rounded to whole rupees.
+
+### 2. Beyond Economic Repair (BER)
+
+A repair is considered Beyond Economic Repair when the repair estimate exceeds 70% of the depreciated value.
+
+Formula:
+
+BER threshold = Depreciated value × 70%
+
+- If the repair estimate is below the threshold, BER does not apply.
+- If the repair estimate equals the threshold, BER does not apply.
+- If the repair estimate exceeds the threshold, BER applies.
+
+### 3. Verification
+
+JUnit tests verify:
+- All five depreciation tiers.
+- Replacement voucher arithmetic.
+- Repair estimate below the BER threshold.
+- Repair estimate exactly at the BER threshold.
+- Repair estimate above the BER threshold.
